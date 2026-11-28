@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paid · FadeSpace</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #000; color: #F7F4EC;
+         font-family: -apple-system, system-ui, sans-serif; text-align: center; padding: 24px; }
+  .check { font-size: 64px; } h1 { font-size: 30px; margin: 12px 0 8px; } h1 span { color: #FFC22E; }
+  p { color: #A39A86; line-height: 1.5; margin: 0 0 22px; }
+  a { display: inline-block; background: #FFC22E; color: #000; font-weight: 800; text-decoration: none; padding: 14px 24px; border-radius: 12px; }
+</style>
+</head>
+<body>
+<div>
+  <div class="check">✅</div>
+  <h1>Paid. Thank you!</h1>
+  <p id="msg">Your payment went through. A receipt is on its way to your email.</p>
+  <a href="https://apps.apple.com/" id="get">Get <span>FadeSpace</span></a>
+</div>
+<script>
+  var n = new URLSearchParams(location.search).get('n');
+  if (n) document.getElementById('msg').textContent = n + ' has been paid. A receipt is on its way to your email.';
+  document.getElementById('get').style.display = 'none'; // shown once FadeSpace is in the App Store
+</script>
+</body>
+</html>
