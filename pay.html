@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Pay your barber · FadeSpace</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #000; color: #F7F4EC; font-family: -apple-system, system-ui, sans-serif; display: flex; justify-content: center; }
+  .wrap { width: 100%; max-width: 440px; padding: 28px 20px 40px; }
+  .brand { text-align: center; font-weight: 900; font-size: 22px; margin-bottom: 22px; } .brand span { color: #FFC22E; }
+  .who { text-align: center; margin-bottom: 24px; }
+  .avatar { width: 88px; height: 88px; border-radius: 44px; border: 3px solid #FFC22E; object-fit: cover; background: #1a1a1a; }
+  .name { font-size: 24px; font-weight: 900; margin-top: 10px; } .sub { color: #A39A86; margin-top: 4px; }
+  label { display: block; font-weight: 800; margin: 18px 0 8px; }
+  .amount { display: flex; align-items: center; background: #111; border: 1px solid #2A2518; border-radius: 14px; padding: 6px 14px; }
+  .amount span { color: #FFC22E; font-size: 34px; font-weight: 900; }
+  .amount input { flex: 1; background: none; border: 0; color: #fff; font-size: 34px; font-weight: 900; outline: none; padding: 8px 6px; width: 100%; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { flex: 1; min-width: 60px; text-align: center; padding: 11px 0; border-radius: 12px; border: 1px solid #FFC22E; color: #FFC22E; font-weight: 800; cursor: pointer; background: none; font-size: 15px; }
+  .chip.on { background: #FFC22E; color: #000; }
+  input.text { width: 100%; background: #111; border: 1px solid #2A2518; border-radius: 12px; color: #fff; padding: 14px; font-size: 16px; outline: none; }
+  .total { margin-top: 20px; color: #A39A86; text-align: center; }
+  button.pay { margin-top: 18px; width: 100%; background: #FFC22E; color: #000; border: 0; border-radius: 14px; padding: 17px; font-size: 18px; font-weight: 900; cursor: pointer; }
+  button.pay:disabled { opacity: .5; }
+  .err { color: #FF6B6B; text-align: center; margin-top: 12px; min-height: 20px; }
+  .fine { color: #6E675A; font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">Fade<span>Space</span></div>
+  <div class="who">
+    <img id="avatar" class="avatar" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+    <div id="name" class="name">Loading…</div>
+    <div id="headline" class="sub"></div>
+  </div>
+  <div id="form" style="display:none">
+    <label for="amt">Amount for your service</label>
+    <div class="amount"><span>$</span><input id="amt" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+    <label>Add a tip</label>
+    <div class="chips" id="tips">
+      <button class="chip on" data-p="0">No tip</button>
+      <button class="chip" data-p="15">15%</button>
+      <button class="chip" data-p="20">20%</button>
+      <button class="chip" data-p="25">25%</button>
+    </div>
+    <label for="who">Your name (optional)</label>
+    <input id="who" class="text" maxlength="60" placeholder="So your barber knows who paid">
+    <div id="total" class="total"></div>
+    <button id="pay" class="pay">Pay</button>
+    <div id="err" class="err"></div>
+    <div class="fine">Secure checkout by Stripe. Pay with card, Apple Pay or Google Pay.<br>FadeSpace never sees your card number.</div>
+  </div>
+  <div id="off" class="sub" style="display:none; text-align:center"></div>
+</div>
+<script>
+  var API = 'https://tsdrflglijduwdcplvhy.supabase.co/functions/v1/pay-me';
+  var b = new URLSearchParams(location.search).get('b') || '';
+  var tipPct = 0;
+  function call(body) {
+    body.b = b;
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
+  function cents() { var v = parseFloat((document.getElementById('amt').value || '').replace(/[^0-9.]/g, '')); return isNaN(v) ? 0 : Math.round(v * 100); }
+  function tipCents() { return Math.round(cents() * tipPct / 100); }
+  function money(c) { return '$' + (c / 100).toFixed(2); }
+  function refresh() {
+    var c = cents(), t = tipCents();
+    document.getElementById('total').textContent = c >= 100 ? 'Total: ' + money(c + t) + (t ? ' (includes ' + money(t) + ' tip)' : '') : '';
+    document.getElementById('pay').textContent = c >= 100 ? 'Pay ' + money(c + t) : 'Pay';
+  }
+  document.getElementById('amt').addEventListener('input', refresh);
+  document.querySelectorAll('#tips .chip').forEach(function (el) {
+    el.addEventListener('click', function () {
+      document.querySelectorAll('#tips .chip').forEach(function (x) { x.classList.remove('on'); });
+      el.classList.add('on'); tipPct = Number(el.getAttribute('data-p')); refresh();
+    });
+  });
+  document.getElementById('pay').addEventListener('click', function () {
+    var c = cents(), err = document.getElementById('err'), btn = this;
+    err.textContent = '';
+    if (c < 100) { err.textContent = 'Enter an amount of at least $1.'; return; }
+    btn.disabled = true; btn.textContent = 'Opening secure checkout…';
+    call({ action: 'checkout', amount: c, tip: tipCents(), name: document.getElementById('who').value })
+      .then(function (r) { if (r.url) { location.href = r.url; } else { err.textContent = r.error || 'Something went wrong.'; btn.disabled = false; refresh(); } })
+      .catch(function () { err.textContent = 'Could not connect. Please try again.'; btn.disabled = false; refresh(); });
+  });
+  call({ action: 'info' }).then(function (r) {
+    if (r.error) { document.getElementById('name').textContent = 'Link not found'; return; }
+    document.getElementById('name').textContent = r.name;
+    document.getElementById('headline').textContent = r.headline || '';
+    if (r.avatar) document.getElementById('avatar').src = r.avatar;
+    document.title = 'Pay ' + r.name + ' · FadeSpace';
+    if (r.ready) { document.getElementById('form').style.display = 'block'; }
+    else { var o = document.getElementById('off'); o.style.display = 'block'; o.textContent = r.name + ' is not taking payments here right now.'; }
+  }).catch(function () { document.getElementById('name').textContent = 'Could not load. Check your connection.'; });
+</script>
+</body>
+</html>
